@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private SeekBar spatialBar;
     private TextView spatialStatus;
-    private String spatialDir = "auto";
+    private String spatialDir = "ms:spreadr";
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -116,12 +116,12 @@ public class MainActivity extends Activity {
 
         spatialBar = new SeekBar(this);
         spatialBar.setMax(60);
-        spatialBar.setProgress(40);
+        spatialBar.setProgress(60);
         col.addView(spatialBar);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        String[][] modes = {{"Авто", "auto"}, {"За спиною", "180:0"}, {"Вимкнути", "off"}};
+        String[][] modes = {{"Простір", "ms:spreadr"}, {"Об'єм", "ms:max"}, {"Вимкнути", "off"}};
         for (String[] m : modes) {
             Button b = new Button(this);
             b.setText(m[0]);
@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
             b.setOnClickListener(v -> {
                 spatialDir = dir;
                 if ("off".equals(dir)) spatialBar.setProgress(0);
-                else if (spatialBar.getProgress() == 0) spatialBar.setProgress(40);
+                else if (spatialBar.getProgress() == 0) spatialBar.setProgress(60);
                 applySpatial();
             });
             row.addView(b);
