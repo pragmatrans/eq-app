@@ -56,8 +56,10 @@ public final class SpatialEngine {
             int force = binaural ? Virtualizer.VIRTUALIZATION_MODE_BINAURAL
                     : transaural ? Virtualizer.VIRTUALIZATION_MODE_TRANSAURAL
                     : Virtualizer.VIRTUALIZATION_MODE_AUTO;
-            boolean forced = wanted && fx.forceVirtualizationMode(force);
+            // Порядок важливий: спершу вмикаємо ефект, і лише потім форсуємо режим — інакше
+            // force проходить «в порожнечу» і mode лишається OFF.
             fx.setEnabled(wanted);
+            boolean forced = wanted && fx.forceVirtualizationMode(force);
             fx.setStrength((short) (strength * 10));
             int mode = fx.getVirtualizationMode();
             lastError = "";
