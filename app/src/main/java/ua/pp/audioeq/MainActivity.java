@@ -7,6 +7,7 @@ import android.util.TypedValue;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -22,6 +23,9 @@ public class MainActivity extends Activity {
 
     private FadersView faders;
     private TextView status;
+    private SeekBar spatialBar;
+    private TextView spatialStatus;
+    private String spatialDir = "auto";
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -78,6 +82,8 @@ public class MainActivity extends Activity {
         root.addView(faders, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        root.addView(buildSpatialSection());
+
         Button flat = new Button(this);
         flat.setText("Пласко");
         flat.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
@@ -95,6 +101,72 @@ public class MainActivity extends Activity {
         root.addView(probe);
 
         return root;
+    }
+
+    /** Секція «Простір»: пише конфіг системного ефекту transaur. */
+    private View buildSpatialSection() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+
+        TextView label = new TextView(this);
+        label.setText("Простір (системний ефект)");
+        label.setTextColor(FG);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        col.addView(label);
+
+        spatialBar = new SeekBar(this);
+        spatialBar.setMax(60);
+        spatialBar.setProgress(40);
+        col.addView(spatialBar);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        String[][] modes = {{"Авто", "auto"}, {"За спиною", "180:0"}, {"Вимкнути", "off"}};
+        for (String[] m : modes) {
+            Button b = new Button(this);
+            b.setText(m[0]);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            b.setLayoutParams(new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            final String dir = m[1];
+            b.setOnClickListener(v -> {
+                spatialDir = dir;
+                if ("off".equals(dir)) spatialBar.setProgress(0);
+                else if (spatialBar.getProgress() == 0) spatialBar.setProgress(40);
+                applySpatial();
+            });
+            row.addView(b);
+        }
+        col.addView(row);
+
+        spatialStatus = new TextView(this);
+        spatialStatus.setTextColor(DIM);
+        spatialStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        String cur = TransaurConf.read();
+        spatialStatus.setText(cur.isEmpty() ? "конфіг ще не записано" : cur);
+        col.addView(spatialStatus);
+
+        spatialBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                if (fromUser) applySpatial();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) { }
+            @Override public void onStopTrackingTouch(SeekBar s) { }
+        });
+
+        return col;
+    }
+
+    private void applySpatial() {
+        int p = spatialBar.getProgress();
+        String err = TransaurConf.write(p, p == 0 ? "off" : spatialDir);
+        if (err == null) {
+            spatialStatus.setTextColor(DIM);
+            spatialStatus.setText("записано: " + TransaurConf.read());
+        } else {
+            spatialStatus.setTextColor(Color.parseColor("#D24B45"));
+            spatialStatus.setText(err);
+        }
     }
 
     private void refresh() {
