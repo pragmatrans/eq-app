@@ -7,7 +7,6 @@ import android.util.TypedValue;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -27,7 +26,6 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         EqEngine.init(getApplicationContext());
-        SpatialEngine.init(getApplicationContext());
         setContentView(buildUi());
         EqEngine.setOnChange(this::refresh);
         refresh();
@@ -36,7 +34,6 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         EqEngine.verify();     // одноразова проба живності на поверненні в застосунок
-        SpatialEngine.verify();
         if (faders != null) faders.invalidate();
         refresh();
     }
@@ -81,8 +78,6 @@ public class MainActivity extends Activity {
         root.addView(faders, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        root.addView(buildSpatialRow());
-
         Button flat = new Button(this);
         flat.setText("Пласко");
         flat.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
@@ -93,52 +88,13 @@ public class MainActivity extends Activity {
         root.addView(flat);
 
         Button probe = new Button(this);
-        probe.setText("Простір ▸");
+        probe.setText("Діагностика ▸");
         probe.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         probe.setOnClickListener(v ->
                 startActivity(new android.content.Intent(this, ProbeActivity.class)));
         root.addView(probe);
 
         return root;
-    }
-
-    /** Рядок просторовості: перемикач + повзунок сили (AOSP Virtualizer, session 0). */
-    private View buildSpatialRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-
-        Switch on = new Switch(this);
-        on.setText("Простір");
-        on.setTextColor(FG);
-        on.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        on.setChecked(SpatialEngine.isOn());
-        row.addView(on);
-
-        SeekBar bar = new SeekBar(this);
-        bar.setMax(100);
-        bar.setProgress(SpatialEngine.strength());
-        bar.setLayoutParams(new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        row.addView(bar);
-
-        on.setOnCheckedChangeListener((v, checked) -> SpatialEngine.setOn(checked));
-
-        // рух повзунка сам вмикає ефект — щоб не шукати окремий тумблер
-        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                if (!fromUser) return;
-                SpatialEngine.setStrength(p);
-                if (!SpatialEngine.isOn()) {
-                    SpatialEngine.setOn(true);
-                    on.setChecked(true);
-                }
-            }
-            @Override public void onStartTrackingTouch(SeekBar s) { }
-            @Override public void onStopTrackingTouch(SeekBar s) { }
-        });
-
-        return row;
     }
 
     private void refresh() {
