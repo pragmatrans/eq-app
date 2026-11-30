@@ -12,6 +12,11 @@
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
+            android:name=".ProbeActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">

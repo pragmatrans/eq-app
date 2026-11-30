@@ -87,6 +87,13 @@ public class MainActivity extends Activity {
         });
         root.addView(flat);
 
+        Button probe = new Button(this);
+        probe.setText("Простір ▸");
+        probe.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        probe.setOnClickListener(v ->
+                startActivity(new android.content.Intent(this, ProbeActivity.class)));
+        root.addView(probe);
+
         return root;
     }
 
