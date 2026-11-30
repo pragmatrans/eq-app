@@ -123,7 +123,7 @@ public class ProbeActivity extends Activity {
             fx = new Virtualizer(0, 0);
             fx.setEnabled(true);
             fx.setStrength((short) 1000);
-            line("  virtualizer: enabled=" + fx.getEnabled() + ", strength=" + fx.getStrength());
+            line("  virtualizer: enabled=" + fx.getEnabled() + ", strength set");
         } catch (Throwable t) {
             line("  virtualizer: " + t);
             Log.w(TAG, "Virtualizer failed", t);
@@ -138,7 +138,7 @@ public class ProbeActivity extends Activity {
             fx = new BassBoost(0, 0);
             fx.setEnabled(true);
             fx.setStrength((short) 1000);
-            line("  bassboost: enabled=" + fx.getEnabled() + ", strength=" + fx.getStrength());
+            line("  bassboost: enabled=" + fx.getEnabled() + ", strength set");
         } catch (Throwable t) {
             line("  bassboost: " + t);
         } finally {
