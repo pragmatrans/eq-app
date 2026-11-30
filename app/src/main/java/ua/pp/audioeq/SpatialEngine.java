@@ -45,9 +45,25 @@ public final class SpatialEngine {
         release();
         try {
             fx = new Virtualizer(0, 0);
+            // Головне: без force-режиму ефект на динаміках часто «мовчить» (mode = OFF) —
+            // саме через це повзунок сили нічого не давав.
+            boolean transaural = fx.canVirtualize(
+                    android.media.AudioFormat.CHANNEL_OUT_STEREO,
+                    Virtualizer.VIRTUALIZATION_MODE_TRANSAURAL);
+            boolean binaural = fx.canVirtualize(
+                    android.media.AudioFormat.CHANNEL_OUT_STEREO,
+                    Virtualizer.VIRTUALIZATION_MODE_BINAURAL);
+            int force = binaural ? Virtualizer.VIRTUALIZATION_MODE_BINAURAL
+                    : transaural ? Virtualizer.VIRTUALIZATION_MODE_TRANSAURAL
+                    : Virtualizer.VIRTUALIZATION_MODE_AUTO;
+            boolean forced = wanted && fx.forceVirtualizationMode(force);
             fx.setEnabled(wanted);
             fx.setStrength((short) (strength * 10));
+            int mode = fx.getVirtualizationMode();
             lastError = "";
+            Log.i(TAG, "Virtualizer: transaural=" + transaural + " binaural=" + binaural
+                    + " force=" + force + " forced=" + forced + " mode=" + mode
+                    + " strength=" + (strength * 10) + " on=" + wanted);
         } catch (Throwable t) {
             lastError = String.valueOf(t.getMessage());
             Log.w(TAG, "Virtualizer attach failed: " + t);

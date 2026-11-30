@@ -123,7 +123,24 @@ public class ProbeActivity extends Activity {
             fx = new Virtualizer(0, 0);
             fx.setEnabled(true);
             fx.setStrength((short) 1000);
+
+            int mask = android.media.AudioFormat.CHANNEL_OUT_STEREO;
+            boolean trans = fx.canVirtualize(mask, Virtualizer.VIRTUALIZATION_MODE_TRANSAURAL);
+            boolean bin = fx.canVirtualize(mask, Virtualizer.VIRTUALIZATION_MODE_BINAURAL);
+            int modeBefore = fx.getVirtualizationMode();
+            boolean forcedBin = fx.forceVirtualizationMode(Virtualizer.VIRTUALIZATION_MODE_BINAURAL);
+            int modeAfterBin = fx.getVirtualizationMode();
+            boolean forcedTrans = fx.forceVirtualizationMode(Virtualizer.VIRTUALIZATION_MODE_TRANSAURAL);
+            int modeAfterTrans = fx.getVirtualizationMode();
+
             line("  virtualizer: enabled=" + fx.getEnabled() + ", strength set");
+            line("    transaural=" + trans + " binaural=" + bin);
+            line("    mode: before=" + modeBefore + " після force(BINAURAL)=" + modeAfterBin
+                    + " (ok=" + forcedBin + ")");
+            line("    після force(TRANSAURAL)=" + modeAfterTrans + " (ok=" + forcedTrans + ")");
+            Log.i(TAG, "Virtualizer trans=" + trans + " bin=" + bin + " before=" + modeBefore
+                    + " setBin=" + forcedBin + "->" + modeAfterBin
+                    + " setTrans=" + forcedTrans + "->" + modeAfterTrans);
         } catch (Throwable t) {
             line("  virtualizer: " + t);
             Log.w(TAG, "Virtualizer failed", t);
