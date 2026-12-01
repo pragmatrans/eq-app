@@ -19,7 +19,7 @@ import java.io.IOException;
 final class TransaurConf {
 
     private static final String TAG = "Transaur";
-    static final String PATH = "/data/vendor/transaur.conf";
+    static final String PATH = "/data/misc/audio/transaur.conf";   /* каталог audioserver: лише там він може читати (Treble neverallow) */
 
     private TransaurConf() {
     }
@@ -38,6 +38,9 @@ final class TransaurConf {
         try (FileOutputStream out = new FileOutputStream(PATH, false)) {
             out.write(line.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             out.flush();
+            /* файл створюємо ми (uid застосунку), а читає audioserver — тому мусить бути
+               світово-читабельним, інакше ефект його не побачить (mode 0600 за замовчуванням) */
+            new java.io.File(PATH).setReadable(true, false);
             Log.i(TAG, "conf written: " + line.trim());
             return null;
         } catch (SecurityException e) {
