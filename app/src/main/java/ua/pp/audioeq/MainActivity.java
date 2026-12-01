@@ -159,7 +159,7 @@ public class MainActivity extends Activity {
 
     private void applySpatial() {
         int p = spatialBar.getProgress();
-        String err = TransaurConf.write(p, p == 0 ? "off" : spatialDir);
+        String err = TransaurConf.writeAndRemember(this, p, p == 0 ? "off" : spatialDir);
         if (err == null) {
             spatialStatus.setTextColor(DIM);
             spatialStatus.setText("записано: " + TransaurConf.read());

@@ -1,5 +1,7 @@
 package ua.pp.audioeq;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.util.Log;
 
 import java.io.FileOutputStream;
@@ -45,6 +47,31 @@ final class TransaurConf {
             Log.w(TAG, "write failed", e);
             return e.getClass().getSimpleName() + ": " + e.getMessage();
         }
+    }
+
+    /**
+     * init перезаписує /data/vendor/transaur.conf дефолтом при КОЖНОМУ старті системи
+     * (init `copy` не вміє «лише якщо немає»). Тому вибір користувача тримаємо ще й у
+     * SharedPreferences, а BootReceiver повертає його після ребута.
+     */
+    static String writeAndRemember(Context ctx, int strengthPercent, String hrir) {
+        String err = write(strengthPercent, hrir);
+        if (err == null && ctx != null) {
+            prefs(ctx).edit().putInt("g", strengthPercent).putString("hrir", hrir).apply();
+        }
+        return err;
+    }
+
+    /** Повертає останній вибір після ребута. Нічого не робить, якщо вибору не було. */
+    static void reapply(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        if (!p.contains("g")) return;
+        String err = write(p.getInt("g", 60), p.getString("hrir", "ms:spreadr"));
+        Log.i(TAG, err == null ? "conf restored after boot" : "restore failed: " + err);
+    }
+
+    private static SharedPreferences prefs(Context ctx) {
+        return ctx.getSharedPreferences("transaur", Context.MODE_PRIVATE);
     }
 
     /** Читання поточного вмісту — щоб показати стан у UI. */
