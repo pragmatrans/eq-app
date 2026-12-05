@@ -1,21 +1,23 @@
 package ua.pp.audioeq;
 
-import android.media.audiofx.AudioEffect;
 import android.util.Log;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.util.UUID;
 
 /**
- * Пряме керування системним ефектом transaur (без файлу конфігу).
+ * Пряме керування системним ефектом transaur — через **рефлексію**, бо публічного API немає.
  *
- * Ефект реєструється в ROM (vendor/etc/audio/audio_effects.xml) з типом/реалізацією нижче;
- * створюємо його **явно на session 0** — тобто на спільний вихідний мікс, як і задумано для
- * системного просторового ефекту. Для цього з Android 10+ потрібен MODIFY_AUDIO_ROUTING
- * (він у маніфесті; діє, бо застосунок priv-app із whitelist-ом у ROM).
+ * Перевірено на `android-34/android.jar` (`javap`): у `android.media.audiofx.AudioEffect`
+ * публічні лише `setEnabled/release/getId/...`; конструктор `(UUID, UUID, int, int)` і
+ * `setParameter` — приховані (`@hide`), у stub-jar їх просто немає. Тому:
+ *   - створюємо ефект рефлексивно, **явно на session 0** (спільний вихідний мікс);
+ *   - числа ставимо `setParameter(int,int)` (fallback — `(int, byte[])` з int16 LE, як читає C-код).
  *
- * Числа (g/delay/fc) передаються штатним публічним API `AudioEffect.setParameter(int,int)`,
- * без прихованих викликів: ефект читає їх як int16 зі значення параметра.
- * `hrir` параметра не має — для нього лишається файл (див. {@link TransaurConf}).
+ * Практика: на userdebug-прошивці застосунок debuggable (assembleDebug), тож обмеження
+ * прихованого API його не ріжуть. Якщо все ж не вийшло — повертаємо помилку, і
+ * {@link TransaurControl} відкочується на файл конфігу, щоб звук не лишився без контролю.
  */
 final class TransaurEffect {
 
@@ -29,7 +31,11 @@ final class TransaurEffect {
     static final int P_DELAY = 1;      /* семпли 4..32 */
     static final int P_FC = 2;         /* Гц 200..3000 */
 
-    private static AudioEffect eff;
+    private static Object eff;          /* android.media.audiofx.AudioEffect */
+    private static Method mSetInt;
+    private static Method mSetBytes;
+    private static Method mSetEnabled;
+    private static Method mRelease;
     private static String lastError = "";
 
     private TransaurEffect() {
@@ -39,12 +45,20 @@ final class TransaurEffect {
     static synchronized String ensure() {
         if (eff != null) return null;
         try {
-            eff = new AudioEffect(TYPE, IMPL, 0 /* priority */, 0 /* session: global mix */);
-            eff.setEnabled(true);
+            Class<?> c = Class.forName("android.media.audiofx.AudioEffect");
+            Constructor<?> k = c.getDeclaredConstructor(
+                    UUID.class, UUID.class, int.class, int.class);
+            k.setAccessible(true);
+            eff = k.newInstance(TYPE, IMPL, 0 /* priority */, 0 /* session 0 = global mix */);
+            mSetEnabled = c.getMethod("setEnabled", boolean.class);
+            mRelease = c.getMethod("release");
+            mSetInt = find(c, "setParameter", int.class, int.class);
+            mSetBytes = find(c, "setParameter", int.class, byte[].class);
+            mSetEnabled.invoke(eff, true);
             lastError = "";
-            Log.i(TAG, "transaur effect created on session 0");
+            Log.i(TAG, "transaur effect created on session 0 (reflection)");
             return null;
-        } catch (Throwable t) {           /* немає ефекту в ROM, немає дозволу, зайнято — усе сюди */
+        } catch (Throwable t) {
             eff = null;
             lastError = t.getClass().getSimpleName() + ": " + t.getMessage();
             Log.w(TAG, "transaur effect unavailable: " + lastError);
@@ -52,22 +66,37 @@ final class TransaurEffect {
         }
     }
 
+    private static Method find(Class<?> c, String name, Class<?>... sig) {
+        try {
+            Method m = c.getMethod(name, sig);
+            m.setAccessible(true);
+            return m;
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+    }
+
     /**
-     * Ставить числа: сила у відсотках (0..100 = 0..1000 проміле), затримка в семплах, fc у Гц.
+     * Ставить числа: сила у відсотках (0..100 -> 0..1000 проміле), затримка в семплах, fc у Гц.
      *
-     * @return null у разі успіху, інакше текст помилки для UI.
+     * @return null у разі успіху, інакше текст помилки (виклик тоді має піти файловим шляхом).
      */
     static synchronized String set(int strengthPercent, int delay, int fc) {
         String err = ensure();
         if (err != null) return err;
         int strength = Math.max(0, Math.min(1000, strengthPercent * 10));
         try {
-            int a = eff.setParameter(P_STRENGTH, strength);
-            int b = eff.setParameter(P_DELAY, delay);
-            int c = eff.setParameter(P_FC, fc);
-            if (a != 0 || b != 0 || c != 0) {
-                lastError = "setParameter: " + a + "/" + b + "/" + c;
-                Log.w(TAG, lastError);
+            if (mSetInt != null) {
+                mSetInt.invoke(eff, P_STRENGTH, strength);
+                mSetInt.invoke(eff, P_DELAY, delay);
+                mSetInt.invoke(eff, P_FC, fc);
+            } else if (mSetBytes != null) {
+                /* C-код читає int16 зі значення: передаємо саме два байти, LE */
+                mSetBytes.invoke(eff, P_STRENGTH, shortLe(strength));
+                mSetBytes.invoke(eff, P_DELAY, shortLe(delay));
+                mSetBytes.invoke(eff, P_FC, shortLe(fc));
+            } else {
+                lastError = "setParameter недоступний навіть через рефлексію";
                 return lastError;
             }
             lastError = "";
@@ -78,6 +107,10 @@ final class TransaurEffect {
             Log.w(TAG, "setParameter failed", t);
             return lastError;
         }
+    }
+
+    private static byte[] shortLe(int v) {
+        return new byte[]{(byte) (v & 0xff), (byte) ((v >> 8) & 0xff)};
     }
 
     static synchronized boolean isAlive() {
@@ -91,7 +124,7 @@ final class TransaurEffect {
     static synchronized void release() {
         if (eff == null) return;
         try {
-            eff.release();
+            if (mRelease != null) mRelease.invoke(eff);
         } catch (Throwable ignored) {
         }
         eff = null;

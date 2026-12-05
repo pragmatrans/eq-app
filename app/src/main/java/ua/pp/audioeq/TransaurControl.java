@@ -5,10 +5,11 @@ import android.content.SharedPreferences;
 import android.util.Log;
 
 /**
- * Один вхід для «Простору»: числа — ефекту через параметри, hrir — файлом, вибір — у prefs.
+ * Один вхід для «Простору»: спершу параметри ефекту (session 0), як не вийшло — файл.
  *
- * Так зроблено, щоб UI не знав двох джерел істини: якщо ефект недоступний, повертається
- * текст помилки, і саме його показує екран (без мовчазного «наче все добре»).
+ * Два джерела істини тут не конфліктують: якщо ефект доступний, файл несе лише `hrir`;
+ * якщо ні — файл несе всі чотири поля, як до 05.12. Вибір користувача тримаємо в prefs,
+ * щоб BootReceiver повернув його після ребута (init перезаписує файл дефолтом).
  */
 final class TransaurControl {
 
@@ -16,19 +17,25 @@ final class TransaurControl {
     private static final int DELAY = 12;    /* семпли, дефолт власника */
     private static final int FC = 1200;     /* Гц */
 
+    private static boolean effectMode = false;
+
     private TransaurControl() {
     }
 
     /** @return null у разі успіху, інакше текст помилки для UI. */
     static String apply(Context ctx, int strengthPercent, String hrir) {
         String effErr = TransaurEffect.set(strengthPercent, DELAY, FC);
-        String fileErr = TransaurConf.writeHrir(hrir);
-        if (ctx != null && effErr == null) {
-            prefs(ctx).edit().putInt("g", strengthPercent).putString("hrir", hrir).apply();
+        String fileErr;
+        if (effErr == null) {
+            effectMode = true;
+            fileErr = TransaurConf.writeHrir(hrir);          /* числа вже в ефекті */
+        } else {
+            effectMode = false;
+            Log.w(TAG, "fallback to file: " + effErr);
+            fileErr = TransaurConf.writeAll(strengthPercent, hrir);
         }
-        if (effErr != null) {
-            Log.w(TAG, "effect: " + effErr);
-            return effErr;
+        if (ctx != null && fileErr == null) {
+            prefs(ctx).edit().putInt("g", strengthPercent).putString("hrir", hrir).apply();
         }
         return fileErr;
     }
@@ -41,13 +48,14 @@ final class TransaurControl {
         Log.i(TAG, err == null ? "state restored after boot" : "restore failed: " + err);
     }
 
-    /** Один рядок для UI: числа з ефекту + hrir із файлу. */
+    /** Один рядок для UI: режим керування + поточний hrir. */
     static String state() {
-        String hrir = TransaurConf.read();
-        String head = TransaurEffect.isAlive()
+        String head = effectMode
                 ? "ефект активний (session 0)"
-                : "ефект недоступний: " + TransaurEffect.lastError();
-        return head + (hrir.isEmpty() ? "" : " · " + hrir);
+                : "файловий режим" + (TransaurEffect.lastError().isEmpty()
+                        ? "" : ": " + TransaurEffect.lastError());
+        String file = TransaurConf.read();
+        return head + (file.isEmpty() ? "" : " · " + file);
     }
 
     private static SharedPreferences prefs(Context ctx) {
