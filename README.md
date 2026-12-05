@@ -1,7 +1,8 @@
 # Еквалайзер для TB520FU
 
-Мінімальний системний еквалайзер: одна активність, ніяких сторонніх бібліотек, ніяких дозволів
-крім `MODIFY_AUDIO_SETTINGS`. Працює через штатний AOSP-ефект `Equalizer` (той, що дає
+Мінімальний системний еквалайзер: одна активність, ніяких сторонніх бібліотек, рівно три дозволи —
+`MODIFY_AUDIO_SETTINGS`, `RECEIVE_BOOT_COMPLETED` і `MODIFY_AUDIO_ROUTING` (останній
+`signature|privileged`: діє лише якщо застосунок стоїть priv-app у ROM, інакше просто ігнорується). Працює через штатний AOSP-ефект `Equalizer` (той, що дає
 `libbundlewrapper.so`), а не через Dolby — бо в нашому порті PixelOS профільні параметри Dolby
 інертні (див. `lenovo-sm8650/android_device_lenovo_lapis#7`).
 

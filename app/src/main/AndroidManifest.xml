@@ -3,6 +3,8 @@
 
     <!-- без цього система не дасть приєднатись до аудіоефекту -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- роутинг (вибір вихідного пристрою/потоку): signature|privileged — діє лише на priv-app у ROM -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_ROUTING" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
