@@ -28,12 +28,7 @@ final class TransaurConf {
     private TransaurConf() {
     }
 
-    /** Лише hrir — коли числа йдуть параметрами ефекту. @return null або текст помилки. */
-    static String writeHrir(String hrir) {
-        return write("hrir=" + dir(hrir) + "\n");
-    }
-
-    /** Повний рядок — резервний шлях, коли параметри недоступні. g у відсотках (0..60). */
+    /** Повний рядок конфігу: числа + режим. g у відсотках (0..60). @return null або текст помилки. */
     static String writeAll(int strengthPercent, String hrir) {
         int g = Math.max(0, Math.min(60, strengthPercent));
         String line = String.format(java.util.Locale.US,
